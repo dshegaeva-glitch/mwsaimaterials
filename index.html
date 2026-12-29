@@ -1,0 +1,1403 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<!-- ============================================================
+     НАСТРОЙКА ОБЛАКА — УЖЕ ЗАПОЛНЕНО, НИЧЕГО МЕНЯТЬ НЕ НУЖНО
+     Проект: tlxirpcahpwrvytieycl.supabase.co
+
+     url     — адрес проекта (БЕЗ /rest/v1 в конце — код добавит сам;
+               если всё же вставите с хвостом, код его отрежет)
+     anonKey — публичный ключ publishable. То, что он лежит в файле, —
+               нормально: он даёт доступ только к таблице реестра.
+               Ключи service_role / Secret сюда не вставлять никогда!
+     ============================================================ -->
+<script>
+const CLOUD = {
+  url: "https://tlxirpcahpwrvytieycl.supabase.co",
+  anonKey: "sb_publishable_BHHjU8A0jg-C8-g6xXmcVw_xJIRvps7",
+  table: "reestr_state"
+};
+</script>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Реестр маркетинговых материалов · ОБЛАКО v3</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    margin: 0;
+    padding: 24px;
+    background: #f4f5f7;
+    color: #1f1f1f;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px 0; }
+  .subtitle { color: #666; font-size: 13px; margin-bottom: 16px; }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 14px;
+    align-items: center;
+  }
+  .toolbar input[type="text"] {
+    flex: 1 1 220px;
+    padding: 8px 12px;
+    border: 1px solid #d0d4da;
+    border-radius: 8px;
+    font-size: 14px;
+  }
+  button {
+    padding: 8px 14px;
+    border: 1px solid #d0d4da;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  button:hover { background: #f0f1f3; }
+  button.primary {
+    background: #e30613;
+    border-color: #e30613;
+    color: #fff;
+    font-weight: 600;
+  }
+  button.primary:hover { background: #c00511; }
+  .table-wrap {
+    max-height: calc(100vh - 170px);
+    overflow: auto;
+    background: #fff;
+    border: 1px solid #e2e4e8;
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.06);
+  }
+  table { border-collapse: collapse; width: 100%; min-width: 900px; }
+  th, td {
+    border: 1px solid #e2e4e8;
+    padding: 8px 10px;
+    font-size: 13px;
+    vertical-align: top;
+  }
+  th {
+    background: #1f1f1f;
+    color: #fff;
+    text-align: left;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    white-space: nowrap;
+  }
+  td.product {
+    font-weight: 600;
+    background: #fafafa;
+    min-width: 160px;
+    position: sticky;
+    left: 0;
+    z-index: 5;
+  }
+  th:first-child { z-index: 20; }
+  td[contenteditable="true"]:focus { outline: 2px solid #e30613; outline-offset: -2px; }
+  td a { color: #0b57d0; text-decoration: underline; }
+  td a:hover { color: #e30613; }
+  /* Условное форматирование: содержит "есть" — зелёный, "нет" — красный, "в процессе" — жёлтый */
+  td.cell-yes { background: #d4edda !important; }
+  td.cell-no  { background: #f8d7da !important; }
+  td.cell-progress { background: #fff3cd !important; }
+  .row-actions {
+    white-space: nowrap;
+    text-align: center;
+    background: #fafafa;
+  }
+  .row-actions button {
+    padding: 3px 8px;
+    font-size: 12px;
+    margin: 1px;
+  }
+  .link-badge {
+    display: inline-block;
+    margin-left: 6px;
+    font-size: 11px;
+    color: #0b57d0;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .link-badge:hover { text-decoration: underline; }
+  .hint { font-size: 12px; color: #777; margin-top: 10px; }
+  /* Модальное окно гиперссылки */
+  .modal-backdrop {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,.45);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    width: min(480px, 92vw);
+    box-shadow: 0 8px 30px rgba(0,0,0,.25);
+  }
+  .modal h3 { margin: 0 0 12px 0; font-size: 16px; }
+  .modal label { display: block; font-size: 12px; color: #555; margin: 10px 0 4px; }
+  .modal input[type="text"] {
+    width: 100%;
+    padding: 8px 10px;
+    border: 1px solid #d0d4da;
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    margin-top: 16px;
+    flex-wrap: wrap;
+  }
+  .modal-actions .danger { color: #c00511; border-color: #e6b0b4; }
+  .modal-actions .danger:hover { background: #fdeef0; }
+  .toast {
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    background: #1f1f1f;
+    color: #fff;
+    padding: 10px 16px;
+    border-radius: 8px;
+    font-size: 13px;
+    opacity: 0;
+    transition: opacity .3s;
+    pointer-events: none;
+    z-index: 200;
+  }
+  .toast.show { opacity: 1; }
+
+  /* Строка статуса синхронизации */
+  .statusbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    font-size: 13px; color: #444; margin: 0 0 12px 0;
+  }
+  .statusbar .dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: #b8bcc4; flex: 0 0 auto; transition: background .3s;
+  }
+  .statusbar .dot.on { background: #28a745; }
+  .statusbar .dot.saving { background: #e6a700; }
+  .statusbar .dot.warn { background: #e30613; }
+  .statusbar .dot.off { background: #8a8f98; }
+  .statusbar .dot.blink { animation: syncPulse .6s ease-in-out 2; }
+  @keyframes syncPulse { 50% { transform: scale(1.7); opacity: .45; } }
+  .statusbar button { padding: 3px 10px; font-size: 12px; }
+  /* Ячейка со ссылкой: один клик открывает, двойной — редактирует */
+  td.link-cell { cursor: pointer; }
+  td.link-cell a { cursor: pointer; }
+</style>
+</head>
+<body>
+  <h1>Реестр маркетинговых материалов <span style="font-size:13px;color:#8a8f98;font-weight:normal">· облако v3</span></h1>
+  <div class="subtitle">Продукты MWS AI × типы материалов. Клик по ячейке — правка, «🔗» — управление гиперссылкой. Изменения сохраняются в облаке и сразу видны всем участникам.</div>
+
+  <div class="statusbar">
+    <span class="dot" id="status-dot"></span>
+    <span id="status-text">Загрузка…</span>
+    <button id="name-btn" type="button" title="Изменить имя — оно показывается другим участникам">✎ <span id="editor-name">…</span></button>
+    <span id="build-info" style="margin-left:auto;color:#8a8f98;font-size:12px" title="Версия файла. Если тут написано «старая копия» — скачайте index.html из reestr_cloud.zip заново">файл: облако v3 (29.12.2026)</span>
+  </div>
+
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="Поиск по реестру…">
+    <button class="primary" onclick="addRow()">+ Добавить продукт</button>
+    <button onclick="exportCsv()">⬇ Экспорт CSV</button>
+  </div>
+
+  <div class="table-wrap">
+    <table id="grid">
+      <thead>
+        <tr id="head-row"></tr>
+      </thead>
+      <tbody id="body"></tbody>
+    </table>
+  </div>
+  <div class="hint">
+    Заливка ячеек: <span style="background:#d4edda;padding:1px 8px;border-radius:4px;">есть</span>
+    <span style="background:#f8d7da;padding:1px 8px;border-radius:4px;">нет</span>
+    <span style="background:#fff3cd;padding:1px 8px;border-radius:4px;">в процессе</span> — применяется автоматически по тексту.
+    Ссылки открываются в новой вкладке.
+  </div>
+
+  <!-- Модальное окно гиперссылки -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <div class="modal">
+      <h3>Гиперссылка</h3>
+      <label>Текст ячейки</label>
+      <input type="text" id="link-text" placeholder="например: есть">
+      <label>Адрес ссылки (URL)</label>
+      <input type="text" id="link-url" placeholder="https://…">
+      <div class="modal-actions">
+        <button class="danger" id="btn-remove-link">🗑 Удалить ссылку</button>
+        <button onclick="closeLinkModal()">Отмена</button>
+        <button class="primary" onclick="saveLinkModal()">Сохранить</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+<script>
+// ===== Исходные данные (перенесены из «Реестр маркетинговых материалов.xlsx») =====
+// Формат ячейки: { v: "текст", url: "ссылка или null" }
+// Формат строки: { id: "уникальный id", product: "название", cells: [...] }
+const DEFAULT_DATA = {
+  "columns": [
+    "Продукт",
+    "Позиционирование",
+    "Презентация",
+    "Лендинг",
+    "One-pager",
+    "Скринкасты",
+    "Продуктовый ролик"
+  ],
+  "rows": [
+    {
+      "id": "row-01",
+      "product": "MWS AI Agents Platform",
+      "cells": [
+        {
+          "v": "есть",
+          "url": "https://docs.google.com/document/d/1XH-7bbbVZShCMtspS41Mb5ohKwX0yBSrfIGlMhupypE/edit?tab=t.mpyhzcwsk4q"
+        },
+        {
+          "v": "есть (декабрь 2026)",
+          "url": "https://drive.google.com/file/d/1z7NmUppqDNmoIa04j4NukMnp6szppWPP/view?usp=sharing"
+        },
+        {
+          "v": "есть",
+          "url": "https://mts.ai/product/ai-agents-platform/"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/drive/folders/1M7pD8T-A0lK25cmTEbY3nEriW6C07yUP?usp=sharing"
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/file/d/1zKhYKofyVIl7GK114n5yLHBAlHig7ZCo/view?usp=sharing"
+        }
+      ]
+    },
+    {
+      "id": "row-02",
+      "product": "MWS Ai Cowork",
+      "cells": [
+        {
+          "v": "есть",
+          "url": "https://docs.google.com/document/d/1XH-7bbbVZShCMtspS41Mb5ohKwX0yBSrfIGlMhupypE/edit?tab=t.mpyhzcwsk4q"
+        },
+        {
+          "v": "есть (декабрь 2026)",
+          "url": "https://drive.google.com/file/d/178qQIXILb-H4mmtLQ8BZ_atIGK_FpFFo/view?usp=sharing"
+        },
+        {
+          "v": "есть",
+          "url": "https://mts.ai/product/mws-ai-cowork/"
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/file/d/18HQcQc4fzoO77FIkEz_KUSXvUzEX8Cmp/view?usp=sharing"
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/drive/folders/1hYYDgHrOzlWBoUNZiVNVBC8p7aYouvV5?usp=sharing"
+        },
+        {
+          "v": "в процессе",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-03",
+      "product": "LabelX",
+      "cells": [
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/file/d/13DKq-m73tAQNwGnQzwgYtFQkldjEXxP1/view?usp=drive_link"
+        },
+        {
+          "v": "есть",
+          "url": "https://mts.ai/product/labelx/"
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/file/d/1v4bhaVQlqUDrdARKdCVTFynj85jb37aN/view?usp=drive_link"
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/drive/folders/1RlRRsl6qxjNYen_pFNp_7SKmkJP9wkh2?usp=sharing"
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-04",
+      "product": "WordPulse",
+      "cells": [
+        {
+          "v": "есть",
+          "url": "https://docs.google.com/document/d/1XH-7bbbVZShCMtspS41Mb5ohKwX0yBSrfIGlMhupypE/edit?tab=t.mpyhzcwsk4q"
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/file/d/1W5nso3RrAWLBEjLOG6YYt16YJWymNrzO/view?usp=sharing"
+        },
+        {
+          "v": "есть",
+          "url": "https://mts.ai/product/wordpulse/"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть (1)",
+          "url": "https://drive.google.com/drive/folders/1Le_JPgW7I8BrEA3ajDcsRuqLBqsJnth0?usp=sharing"
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-05",
+      "product": "Audiogram",
+      "cells": [
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть",
+          "url": "https://mts.ai/product/audiogram/"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-06",
+      "product": "Клиентский Сервис",
+      "cells": [
+        {
+          "v": "есть",
+          "url": "https://docs.google.com/document/d/1XH-7bbbVZShCMtspS41Mb5ohKwX0yBSrfIGlMhupypE/edit?tab=t.mpyhzcwsk4q"
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/file/d/1FcAQSCllRiPqLWlOYgEeGX5PhXMJDpnX/view?usp=drive_link"
+        },
+        {
+          "v": "есть",
+          "url": "https://mts.ai/product/ai-client-service/"
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/file/d/1cvftQc3AExxPJTHTLdHtys7d98lAh5Pl/view?usp=drive_link"
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/drive/folders/1DylxxiBVDbDaT2ql9JOO4vp9d7MNedhy?usp=sharing"
+        },
+        {
+          "v": "в процессе",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-07",
+      "product": "Cowork+",
+      "cells": [
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-08",
+      "product": "ИИ-HR",
+      "cells": [
+        {
+          "v": "есть (декабрь 2026)",
+          "url": "https://docs.google.com/document/d/1XH-7bbbVZShCMtspS41Mb5ohKwX0yBSrfIGlMhupypE/edit?tab=t.mpyhzcwsk4q"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть (old)",
+          "url": "https://drive.google.com/file/d/1AJ3aZIOnVWgruajBi0ZKAPUT0w7QiZPK/view?usp=sharing"
+        }
+      ]
+    },
+    {
+      "id": "row-09",
+      "product": "ИИ-Маркетолог",
+      "cells": [
+        {
+          "v": "в процессе",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-10",
+      "product": "ИИ-Финансист",
+      "cells": [
+        {
+          "v": "есть (ноябрь 2026)",
+          "url": "https://docs.google.com/document/d/1XH-7bbbVZShCMtspS41Mb5ohKwX0yBSrfIGlMhupypE/edit?tab=t.mpyhzcwsk4q"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-11",
+      "product": "ИИ-Юрист",
+      "cells": [
+        {
+          "v": "есть (ноябрь 2026)",
+          "url": "https://docs.google.com/document/d/1XH-7bbbVZShCMtspS41Mb5ohKwX0yBSrfIGlMhupypE/edit?tab=t.mpyhzcwsk4q"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть (old)",
+          "url": "https://drive.google.com/file/d/1umXkRQyzYYKEOUgvruc3eqpC-ux9RZ3A/view?usp=sharing"
+        }
+      ]
+    },
+    {
+      "id": "row-12",
+      "product": "ИИ-Помощник Рекрутера",
+      "cells": [
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть (декабрь 2026)",
+          "url": "https://drive.google.com/file/d/1-f7ykpjKakfaLzf86xHFRz7HuOx37Gph/view?usp=drive_link"
+        },
+        {
+          "v": "в процессе",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/drive/folders/11o-ZvXgJ2yFC7-ePBPNa6rM3rTB-v_-I?usp=sharing"
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-13",
+      "product": "ИИ-Команда",
+      "cells": [
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть (сентябрь 2026)",
+          "url": "https://drive.google.com/file/d/1tPTnHA8F9JnecInDFaFegHPaP9wdx3q5/view?usp=drive_link"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-14",
+      "product": "Inference Valve",
+      "cells": [
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть (декабрь 2026)",
+          "url": "https://docs.google.com/presentation/d/1PnuWyLNhn78CLT04r-IsM6scxGq2Nx5u/edit?usp=sharing&ouid=101382115224191352744&rtpof=true&sd=true"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-15",
+      "product": "ИИ-трансформация",
+      "cells": [
+        {
+          "v": "есть",
+          "url": "https://docs.google.com/document/d/1XH-7bbbVZShCMtspS41Mb5ohKwX0yBSrfIGlMhupypE/edit?tab=t.mpyhzcwsk4q"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть",
+          "url": "https://mts.ai/ai-transformation/"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    },
+    {
+      "id": "row-16",
+      "product": "Cotype",
+      "cells": [
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "есть",
+          "url": "https://drive.google.com/file/d/1VhPBh7tsoQbZSAY7kk_mOd7HM9tWTaP6/view?usp=sharing"
+        },
+        {
+          "v": "есть",
+          "url": "https://mts.ai/product/generative-ai-solutions/"
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        },
+        {
+          "v": "нет",
+          "url": null
+        }
+      ]
+    }
+  ]
+};
+
+// Настройки облака (CLOUD) находятся в САМОМ НАЧАЛЕ файла — в блоке
+// «НАСТРОЙКА ОБЛАКА», сразу после строки <head>. Если ещё не заполнены —
+// страница работает как раньше: локально, изменения видны только здесь.
+
+const LOCAL_KEY = "reestr_mark_materialov_v3";
+const PENDING_KEY = "reestr_pending_ops_v1";
+const NAME_KEY = "reestr_editor_name";
+const POLL_MS = 3000;        // как часто проверять облако на чужие правки
+const MAX_ATTEMPTS = 5;      // попыток при одновременном сохранении
+const RETRY_BACKOFF = 5000;  // пауза, если сеть недоступна
+
+let cloudMode = false;       // true — работаем через облако
+let configProblem = "";      // текст проблемы с настройками облака
+let online = true;
+let flushing = false;
+let pendingOps = [];         // правки, ещё не улетевшие в облако
+let pendingRemote = false;   // в облаке есть новое, пока пользователь печатает
+let serverState = null;      // { data, rev, updatedBy, updatedAt } — как в облаке
+let data = null;             // то, что видит пользователь = serverState + pendingOps
+// Безопасные обёртки: в некоторых браузерах localStorage недоступен
+// для файлов, открытых с диска (file://), и прямое обращение роняет скрипт.
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+let editorName = lsGet(NAME_KEY) || "";
+
+function newId() {
+  if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+}
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+function ensureIds(d) {
+  (d.rows || []).forEach(r => { if (!r.id) r.id = newId(); });
+  return d;
+}
+function rowById(id) { return data.rows.find(r => r.id === id); }
+
+// ---------- Настройка облака ----------
+function cloudUrl() {
+  let u = String(CLOUD.url || "").replace(/\s+/g, "").replace(/\/+$/, "");
+  // если вставили адрес страницы панели Supabase — достаём из него код проекта
+  const m = u.match(/supabase\.com\/dashboard\/project\/([a-z0-9]+)/i);
+  if (m) u = "https://" + m[1] + ".supabase.co";
+  u = u.replace(/\/rest\/v1.*$/i, "");
+  if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+  return u;
+}
+function cloudKey() {
+  return String(CLOUD.anonKey || "").replace(/\s+/g, "");
+}
+function cloudTable() {
+  return String(CLOUD.table || "reestr_state").trim() || "reestr_state";
+}
+function cloudConfigured() {
+  const u = String(CLOUD.url || "").trim();
+  const k = cloudKey();
+  return /^https?:\/\/.+/i.test(u) && !/ВАШ/i.test(u) && k.length > 20 && !/ВАШ/i.test(k);
+}
+
+// ---------- Применение операции к данным ----------
+function applyOpToData(d, op) {
+  const find = id => d.rows.find(r => r.id === id);
+  switch (op.type) {
+    case "setProduct": {
+      const r = find(op.rowId);
+      if (r) r.product = op.product;
+      break;
+    }
+    case "setCell": {
+      const r = find(op.rowId);
+      if (r && r.cells[op.index]) {
+        r.cells[op.index].v = op.v;
+        if ("url" in op) r.cells[op.index].url = op.url || null;
+      }
+      break;
+    }
+    case "addRow": {
+      if (op.row && !find(op.row.id)) d.rows.push(clone(op.row));
+      break;
+    }
+    case "deleteRow": {
+      const i = d.rows.findIndex(r => r.id === op.rowId);
+      if (i >= 0) d.rows.splice(i, 1);
+      break;
+    }
+    case "reset": {
+      d.columns = clone(DEFAULT_DATA.columns);
+      d.rows = clone(DEFAULT_DATA.rows);
+      break;
+    }
+  }
+}
+function computeView() {
+  const base = clone(serverState ? serverState.data : DEFAULT_DATA);
+  pendingOps.forEach(op => applyOpToData(base, op));
+  data = base;
+}
+
+// ---------- Очередь правок ----------
+function savePending() {
+  try {
+    if (pendingOps.length) sessionStorage.setItem(PENDING_KEY, JSON.stringify(pendingOps));
+    else sessionStorage.removeItem(PENDING_KEY);
+  } catch (e) {}
+}
+function loadPending() {
+  try {
+    const raw = sessionStorage.getItem(PENDING_KEY);
+    if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) pendingOps = arr; }
+  } catch (e) {}
+}
+
+function sendOp(op) {
+  pendingOps.push(op);
+  savePending();
+  computeView();
+  if (!cloudMode) {
+    // Автономный режим — как в прежней версии
+    serverState = { data: clone(data), rev: 0, updatedBy: "", updatedAt: "" };
+    pendingOps = [];
+    savePending();
+    lsSet(LOCAL_KEY, JSON.stringify(data));
+    render();
+    updateStatus();
+    return;
+  }
+  updateStatus();
+  flush();
+}
+
+// ---------- Облако Supabase (REST) ----------
+class HttpError extends Error {
+  constructor(status, text) {
+    super("HTTP " + status);
+    this.status = status;
+    this.body = String(text || "").slice(0, 300);
+  }
+}
+function sbBase() {
+  return cloudUrl() + "/rest/v1/" + cloudTable();
+}
+function sbHeaders(extra) {
+  const key = cloudKey();
+  const h = {
+    "apikey": key,
+    "Content-Type": "application/json"
+  };
+  // старые ключи (JWT, начинаются с eyJ) требуют и заголовок Authorization;
+  // новые publishable-ключи (sb_publishable_...) — только apikey
+  if (/^eyJ/.test(key)) h["Authorization"] = "Bearer " + key;
+  if (extra) Object.keys(extra).forEach(k => { h[k] = extra[k]; });
+  return h;
+}
+async function sbGet() {
+  const r = await fetch(sbBase() + "?id=eq.1&select=*", { headers: sbHeaders(), cache: "no-store" });
+  if (!r.ok) throw new HttpError(r.status, await r.text().catch(() => ""));
+  const arr = await r.json();
+  return (arr && arr[0]) || null;
+}
+async function sbCreate(row) {
+  const r = await fetch(sbBase(), {
+    method: "POST",
+    headers: sbHeaders({ "Prefer": "return=representation" }),
+    body: JSON.stringify(row)
+  });
+  if (r.status === 409) return null;               // кто-то уже создал запись
+  if (!r.ok) throw new HttpError(r.status, await r.text().catch(() => ""));
+  const arr = await r.json();
+  return (arr && arr[0]) || null;
+}
+async function sbPatch(expectedRev, patch) {
+  const r = await fetch(sbBase() + "?id=eq.1&rev=eq." + expectedRev, {
+    method: "PATCH",
+    headers: sbHeaders({ "Prefer": "return=representation" }),
+    body: JSON.stringify(patch)
+  });
+  if (!r.ok) throw new HttpError(r.status, await r.text().catch(() => ""));
+  const arr = await r.json();
+  return (arr && arr[0]) || null;    // null — rev не совпала: кто-то сохранил раньше нас
+}
+function adoptRow(row) {
+  if (!row || !row.data) return;
+  serverState = {
+    data: ensureIds(row.data),
+    rev: Number(row.rev) || 0,
+    updatedBy: row.updated_by || "",
+    updatedAt: row.updated_at || ""
+  };
+}
+function describeCloudError(e) {
+  if (!(e instanceof HttpError)) return "";
+  const body = String(e.body || "");
+  if (e.status === 404) {
+    if (/does not exist|42P01|PGRST205|schema cache/i.test(body)) {
+      return "В облаке нет таблицы «" + cloudTable() + "». Откройте Supabase → SQL Editor, выполните файл supabase.sql (шаг 3 инструкции) и обновите страницу (F5).";
+    }
+    return "Облако ответило 404 — адрес проекта не найден. В блоке CLOUD поле url должно быть вида https://вашкод.supabase.co (Project Settings → API → Project URL). Нажмите на эту строку — покажу подробности.";
+  }
+  if (e.status === 401 || e.status === 403) {
+    return "Облако не приняло ключ (ошибка " + e.status + "). В поле anonKey нужен ключ anon / public / publishable (НЕ service_role и НЕ Secret). Нажмите на эту строку — покажу подробности.";
+  }
+  return "Облако вернуло ошибку " + e.status + ". Нажмите на эту строку — покажу подробности.";
+}
+function reportError(e) {
+  const msg = describeCloudError(e);
+  if (msg) {
+    configProblem = msg;
+  } else {
+    configProblem = "";
+    online = false;
+  }
+  updateStatus();
+}
+
+// Подробности по клику на строку статуса с ошибкой
+async function showDiagnostics() {
+  const lines = [];
+  lines.push("Адрес запроса: " + sbBase());
+  lines.push("Ключ: " + (cloudKey() ? cloudKey().slice(0, 12) + "… (" + cloudKey().length + " симв.)" : "пустой"));
+  try {
+    const r = await fetch(sbBase() + "?id=eq.1&select=id", { headers: sbHeaders(), cache: "no-store" });
+    const text = await r.text();
+    lines.push("Ответ сервера: HTTP " + r.status);
+    lines.push(text.slice(0, 500));
+  } catch (err) {
+    lines.push("Сеть недоступна: " + err.message);
+  }
+  alert(lines.join("\n\n"));
+}
+
+// ---------- Сохранение в облако с разрешением одновременных правок ----------
+async function flush() {
+  if (!cloudMode || flushing || !pendingOps.length || !online) return;
+  flushing = true;
+  updateStatus();
+  let ok = false;
+  let lastErr = null;
+  try {
+    for (let attempt = 0; attempt < MAX_ATTEMPTS && !ok; attempt++) {
+      // 1. берём свежее состояние облака (могло измениться, пока мы печатали)
+      const row = await sbGet();
+      if (row && (!serverState || Number(row.rev) >= serverState.rev)) adoptRow(row);
+      if (!serverState) throw new Error("Нет состояния");
+      // 2. накладываем СВОИ несохранённые правки поверх свежих данных
+      const newData = clone(serverState.data);
+      pendingOps.forEach(op => applyOpToData(newData, op));
+      // 3. сохраняем, только если в облаке всё ещё та же версия (rev)
+      const saved = await sbPatch(serverState.rev, {
+        data: newData,
+        rev: serverState.rev + 1,
+        updated_by: editorName || "без имени",
+        updated_at: new Date().toISOString()
+      });
+      if (saved) {
+        adoptRow(saved);
+        pendingOps = [];
+        savePending();
+        ok = true;
+      }
+      // иначе — кто-то сохранил одновременно: цикл повторится с новыми данными
+    }
+    if (ok) { online = true; configProblem = ""; }
+  } catch (e) {
+    lastErr = e;
+  }
+  flushing = false;
+  if (!ok && lastErr) reportError(lastErr);
+  if (!ok && !lastErr) updateStatus();      // не удалось за 5 попыток — попробуем на следующем опросе
+  computeView();
+  if (isEditing()) pendingRemote = true;
+  else render();
+  updateStatus();
+}
+
+// ---------- Опрос облака (раз в 3 секунды) ----------
+async function poll() {
+  if (!cloudMode || flushing || document.hidden) return;
+  try {
+    const row = await sbGet();
+    const wasOffline = !online;
+    online = true;
+    configProblem = "";
+    if (row && (!serverState || Number(row.rev) > serverState.rev)) {
+      adoptRow(row);
+      computeView();
+      if (isEditing()) pendingRemote = true;
+      else { render(); flashDot(); }
+      updateStatus();
+    } else if (wasOffline) updateStatus();
+    if (pendingOps.length) flush();
+  } catch (e) {
+    reportError(e);
+  }
+}
+function flashDot() {
+  const dot = document.getElementById("status-dot");
+  if (!dot) return;
+  dot.classList.add("blink");
+  setTimeout(() => dot.classList.remove("blink"), 1200);
+}
+
+// ---------- Старт: облако ----------
+async function startCloud() {
+  loadPending();
+  setInterval(poll, POLL_MS);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) poll(); });
+  try {
+    let row = await sbGet();
+    if (!row) {
+      row = await sbCreate({
+        id: 1,
+        data: clone(DEFAULT_DATA),
+        rev: 1,
+        updated_by: "",
+        updated_at: new Date().toISOString()
+      });
+      if (!row) row = await sbGet();        // кто-то создал одновременно
+    }
+    adoptRow(row);
+    cloudMode = true;
+    online = true;
+    configProblem = "";
+    computeView();
+    render();
+    updateStatus();
+    if (!editorName) setTimeout(() => { if (!editorName) askName(); }, 500);
+    if (pendingOps.length) flush();
+  } catch (e) {
+    const fatalMsg = describeCloudError(e);
+    if (fatalMsg) {
+      configProblem = fatalMsg;
+      cloudMode = false;
+      startLocal();
+    } else {
+      // сети нет прямо сейчас — не беда: работаем, ждём связь
+      cloudMode = true;
+      online = false;
+      serverState = { data: clone(DEFAULT_DATA), rev: 0, updatedBy: "", updatedAt: "" };
+      computeView();
+      render();
+      updateStatus();
+      if (!editorName) setTimeout(() => { if (!editorName) askName(); }, 500);
+    }
+  }
+}
+
+// ---------- Старт: автономный режим (облако не настроено) ----------
+function startLocal() {
+  let d = null;
+  try {
+    const saved = lsGet(LOCAL_KEY);
+    if (saved) d = JSON.parse(saved);
+  } catch (e) {}
+  serverState = { data: ensureIds(d || clone(DEFAULT_DATA)), rev: 0, updatedBy: "", updatedAt: "" };
+  pendingOps = [];
+  computeView();
+  render();
+  updateStatus();
+}
+
+// ---------- Правит ли пользователь прямо сейчас ----------
+function isEditing() {
+  const ae = document.activeElement;
+  return !!(ae && ae.isContentEditable);
+}
+function afterEdit() {
+  if (isEditing()) return;
+  if (pendingRemote) { pendingRemote = false; computeView(); render(); updateStatus(); }
+}
+
+// ---------- Имя ----------
+function askName() {
+  const v = prompt("Ваше имя (оно видно другим участникам рядом с изменениями):", editorName || "");
+  if (v === null) return;
+  editorName = v.trim().slice(0, 60);
+  lsSet(NAME_KEY, editorName);
+  updateStatus();
+}
+
+// ---------- Строка статуса ----------
+function fmtTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d)) return "";
+  const p = n => String(n).padStart(2, "0");
+  const now = new Date();
+  const sameDay = d.toDateString() === now.toDateString();
+  return (sameDay ? "" : p(d.getDate()) + "." + p(d.getMonth() + 1) + " ") + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function updateStatus() {
+  const dot = document.getElementById("status-dot");
+  const txt = document.getElementById("status-text");
+  const nameEl = document.getElementById("editor-name");
+  if (nameEl) nameEl.textContent = editorName || "указать имя";
+  if (!dot || !txt) return;
+  dot.className = "dot";
+  if (!cloudMode) {
+    dot.classList.add(configProblem ? "warn" : "off");
+    txt.textContent = configProblem
+      ? "⚠ " + configProblem
+      : "\u26a0 \u042d\u0442\u043e \u0421\u0422\u0410\u0420\u0410\u042f \u043a\u043e\u043f\u0438\u044f \u0444\u0430\u0439\u043b\u0430: \u0432 \u043d\u0435\u0439 \u043d\u0435 \u0437\u0430\u043f\u043e\u043b\u043d\u0435\u043d\u044b \u043d\u0430\u0441\u0442\u0440\u043e\u0439\u043a\u0438 \u043e\u0431\u043b\u0430\u043a\u0430 (\u0431\u043b\u043e\u043a CLOUD \u0432\u0432\u0435\u0440\u0445\u0443 \u0444\u0430\u0439\u043b\u0430). \u0417\u0430\u043a\u0440\u043e\u0439\u0442\u0435 \u044d\u0442\u0443 \u0432\u043a\u043b\u0430\u0434\u043a\u0443 \u0438 \u043e\u0442\u043a\u0440\u043e\u0439\u0442\u0435 index.html \u0438\u0437 \u0430\u0440\u0445\u0438\u0432\u0430 reestr_cloud.zip (\u0441\u043a\u0430\u0447\u0430\u0439\u0442\u0435 \u0435\u0433\u043e \u0437\u0430\u043d\u043e\u0432\u043e).";
+  } else if (configProblem) {
+    dot.classList.add("warn");
+    txt.textContent = "⚠ " + configProblem;
+    txt.style.cursor = "pointer";
+  } else if (!online) {
+    dot.classList.add("warn");
+    txt.textContent = "Нет связи с облаком — переподключение…" +
+      (pendingOps.length ? " (" + pendingOps.length + " правк. ждут отправки)" : "");
+  } else if (pendingOps.length || flushing) {
+    dot.classList.add("saving");
+    txt.textContent = "Сохранение…";
+  } else {
+    dot.classList.add("on");
+    let info = "Онлайн: изменения видны всем участникам";
+    if (serverState && serverState.updatedBy) {
+      info += " · последним правил(а): " + serverState.updatedBy;
+      if (serverState.updatedAt) info += ", " + fmtTime(serverState.updatedAt);
+    }
+    txt.textContent = info;
+  }
+}
+
+// ===== Условное форматирование =====
+function applyConditionFormat(td, text) {
+  td.classList.remove("cell-yes", "cell-no", "cell-progress");
+  const t = (text || "").toLowerCase();
+  if (t.includes("есть")) td.classList.add("cell-yes");
+  else if (t.includes("нет")) td.classList.add("cell-no");
+  else if (t.includes("в процессе")) td.classList.add("cell-progress");
+}
+
+// ===== Отрисовка =====
+function render() {
+  if (!data) return;
+  const headRow = document.getElementById("head-row");
+  headRow.innerHTML = "<th>Продукт</th>" + data.columns.slice(1).map(c => "<th>" + esc(c) + "</th>").join("") + "<th></th>";
+
+  const tbody = document.getElementById("body");
+  tbody.innerHTML = "";
+  const q = document.getElementById("search").value.trim().toLowerCase();
+
+  data.rows.forEach(row => {
+    const rowText = (row.product + " " + row.cells.map(c => c.v).join(" ")).toLowerCase();
+    if (q && !rowText.includes(q)) return;
+
+    const tr = document.createElement("tr");
+
+    // Продукт
+    const tdP = document.createElement("td");
+    tdP.className = "product";
+    tdP.contentEditable = "true";
+    tdP.textContent = row.product;
+    tdP.addEventListener("blur", () => {
+      const v = tdP.textContent.trim();
+      if (v !== row.product) {
+        row.product = v;
+        sendOp({ type: "setProduct", rowId: row.id, product: v });
+      }
+      setTimeout(afterEdit, 0);
+    });
+    tdP.addEventListener("keydown", e => {
+      if (e.key === "Enter") { e.preventDefault(); tdP.blur(); }
+    });
+    tr.appendChild(tdP);
+
+    // Ячейки материалов
+    row.cells.forEach((cell, ci) => {
+      const td = document.createElement("td");
+      applyConditionFormat(td, cell.v);
+      renderCellContent(td, cell);
+      if (cell.url) {
+        // Ячейка со ссылкой: ОДИН клик — открыть ссылку в новой вкладке,
+        // двойной клик — изменить текст или адрес (через кнопку 🔗 или окно).
+        td.classList.add("link-cell");
+        td.title = "Клик — открыть ссылку · двойной клик — изменить текст или адрес";
+        td.addEventListener("dblclick", e => {
+          e.preventDefault();
+          e.stopPropagation();
+          openLinkModal(row.id, ci);
+        });
+      } else {
+        // Обычная ячейка: клик — редактирование текста
+        td.contentEditable = "true";
+        td.addEventListener("blur", () => {
+          const newText = td.textContent.trim();
+          if (newText !== cell.v) {
+            cell.v = newText;
+            sendOp({ type: "setCell", rowId: row.id, index: ci, v: newText });
+          }
+          applyConditionFormat(td, cell.v);
+          renderCellContent(td, cell);
+          setTimeout(afterEdit, 0);
+        });
+        td.addEventListener("keydown", e => {
+          if (e.key === "Enter") { e.preventDefault(); td.blur(); }
+        });
+      }
+      tr.appendChild(td);
+    });
+
+    // Кнопки строки
+    const tdA = document.createElement("td");
+    tdA.className = "row-actions";
+    const bLink = document.createElement("button");
+    bLink.textContent = "🔗";
+    bLink.title = "Добавить / изменить / удалить гиперссылку";
+    bLink.onclick = () => openLinkModal(row.id, -1);
+    const bDel = document.createElement("button");
+    bDel.textContent = "🗑";
+    bDel.title = "Удалить строку";
+    bDel.onclick = () => {
+      if (confirm("Удалить строку «" + row.product + "»?")) {
+        sendOp({ type: "deleteRow", rowId: row.id });
+        render();
+        showToast("Строка удалена");
+      }
+    };
+    tdA.appendChild(bLink);
+    tdA.appendChild(bDel);
+    tr.appendChild(tdA);
+
+    tbody.appendChild(tr);
+  });
+}
+
+function renderCellContent(td, cell) {
+  td.innerHTML = "";
+  if (cell.url) {
+    const a = document.createElement("a");
+    a.href = normalizeUrl(cell.url);
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    a.textContent = cell.v || cell.url;
+    a.addEventListener("click", e => e.stopPropagation());
+    td.appendChild(a);
+  } else {
+    td.textContent = cell.v;
+  }
+}
+function normalizeUrl(u) {
+  u = String(u || "").trim();
+  if (!u) return "";
+  if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u;   // «example.com» → «https://example.com»
+  return u;
+}
+
+// ===== Модалка гиперссылки =====
+let modalCtx = null;
+function openLinkModal(rowId, ci) {
+  const row = rowById(rowId);
+  if (!row) { showToast("Строка уже удалена"); return; }
+  modalCtx = { rowId, ci };
+  let cell;
+  if (ci === -1) {
+    const withUrl = row.cells.map((c, i) => ({ c, i })).filter(x => x.c.url);
+    if (withUrl.length === 1) {
+      modalCtx.ci = withUrl[0].i;
+      cell = withUrl[0].c;
+    } else {
+      const colName = prompt("Номер колонки материала (2-" + data.columns.length + "):\n" +
+        data.columns.slice(1).map((c, i) => (i + 2) + " — " + c).join("\n"));
+      if (!colName) return;
+      const idx = parseInt(colName, 10) - 2;
+      if (isNaN(idx) || idx < 0 || idx >= row.cells.length) { alert("Неверный номер колонки"); return; }
+      modalCtx.ci = idx;
+      cell = row.cells[idx];
+    }
+  } else {
+    cell = row.cells[ci];
+  }
+  document.getElementById("link-text").value = cell.v;
+  document.getElementById("link-url").value = cell.url || "";
+  document.getElementById("modal-backdrop").classList.add("open");
+  document.getElementById("link-text").focus();
+}
+function closeLinkModal() {
+  document.getElementById("modal-backdrop").classList.remove("open");
+  modalCtx = null;
+}
+function saveLinkModal() {
+  if (!modalCtx) return;
+  const { rowId, ci } = modalCtx;
+  const row = rowById(rowId);
+  if (!row) { closeLinkModal(); showToast("Строка уже удалена другим участником"); return; }
+  const text = document.getElementById("link-text").value.trim();
+  const url = normalizeUrl(document.getElementById("link-url").value);
+  row.cells[ci].v = text;
+  row.cells[ci].url = url ? url : null;
+  sendOp({ type: "setCell", rowId: rowId, index: ci, v: text, url: url ? url : null });
+  closeLinkModal();
+  render();
+  showToast("Ссылка сохранена");
+}
+function removeLink() {
+  if (!modalCtx) return;
+  const { rowId, ci } = modalCtx;
+  const row = rowById(rowId);
+  if (!row) { closeLinkModal(); return; }
+  row.cells[ci].url = null;
+  sendOp({ type: "setCell", rowId: rowId, index: ci, v: row.cells[ci].v, url: null });
+  closeLinkModal();
+  render();
+  showToast("Ссылка удалена");
+}
+document.getElementById("btn-remove-link").addEventListener("click", removeLink);
+document.getElementById("modal-backdrop").addEventListener("click", e => {
+  if (e.target === e.currentTarget) closeLinkModal();
+});
+
+// ===== Действия тулбара =====
+function addRow() {
+  const row = {
+    id: newId(),
+    product: "Новый продукт",
+    cells: data.columns.slice(1).map(() => ({ v: "", url: null }))
+  };
+  sendOp({ type: "addRow", row: row });
+  render();
+  showToast("Продукт добавлен");
+}
+function exportCsv() {
+  const esc2 = s => '"' + String(s == null ? "" : s).replace(/"/g, '""') + '"';
+  let csv = "\uFEFF" + data.columns.map(esc2).join(";") + "\n";
+  data.rows.forEach(r => {
+    csv += [r.product].concat(r.cells.map(c => c.url ? c.v + " → " + c.url : c.v)).map(esc2).join(";") + "\n";
+  });
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "reestr_marketingovyh_materialov.csv";
+  a.click();
+}
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+}
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2000);
+}
+
+// ===== Старт =====
+document.getElementById("search").addEventListener("input", render);
+document.getElementById("name-btn").addEventListener("click", askName);
+document.getElementById("status-text").addEventListener("click", () => {
+  if (configProblem) showDiagnostics();
+});
+window.addEventListener("beforeunload", e => {
+  if (pendingOps.length) { e.preventDefault(); e.returnValue = ""; }
+});
+
+if (cloudConfigured()) startCloud();
+else startLocal();
+</script>
+</body>
+</html>
